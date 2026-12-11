@@ -28,3 +28,14 @@ INFO:     127.0.0.1:52751 - "GET /api/events?session_id=demo-22fa61ab&limit=5 HT
 INFO:     127.0.0.1:52751 - "GET /api/events?session_id=demo-22fa61ab&limit=5 HTTP/1.1" 200 OK
 INFO:     127.0.0.1:52751 - "GET /api/events?session_id=demo-22fa61ab&limit=5 HTTP/1.1" 200 OK
 INFO:     127.0.0.1:52751 - "GET /api/events?session_id=demo-22fa61ab&limit=5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52751 - "GET /api/events?session_id=demo-22fa61ab&limit=5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52751 - "GET /api/events?session_id=demo-22fa61ab&limit=5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52751 - "GET /api/events?session_id=demo-22fa61ab&limit=5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52751 - "GET /api/events?session_id=demo-22fa61ab&limit=5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52751 - "GET /api/events?session_id=demo-22fa61ab&limit=5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52751 - "GET /api/events?session_id=demo-22fa61ab&limit=5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52751 - "GET /api/events?session_id=demo-22fa61ab&limit=5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52751 - "GET /api/events?session_id=demo-22fa61ab&limit=5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52791 - "GET /api/events?session_id=demo-22fa61ab&limit=5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52807 - "GET /api/events?session_id=demo-22fa61ab&limit=5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52834 - "GET /api/events?session_id=demo-22fa61ab&limit=5 HTTP/1.1" 200 OK

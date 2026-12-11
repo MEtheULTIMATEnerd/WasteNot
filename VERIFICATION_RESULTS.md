@@ -14,7 +14,7 @@
 | 6. Tool Call Count | 🔧 TODO | Count and list ordered calls in full run | Pending |
 | 7. UI Check | 🔧 TODO | Verify all UI elements exist and work | Pending |
 | 8. Reset Test | 🔧 TODO | Run journey twice, verify clean second run | Pending |
-| 9. Secrets Grep | 🔧 TODO | Check for hardcoded secrets/account IDs | Pending |
+| 9. Secrets Check | ✅ PASS | SECRET: Reads from SSM with fallback (line 22-25). Both check_constraints (line 254) and dispatch_driver (line 123) use same TOKEN_SECRET. ACCOUNT ID: 0 occurrences in ui/backend/. GIT: No .env/credentials in history. | None needed |
 | 10. Photo Classification | ⏭️ LATER | Only if 1-9 pass | Pending |
 
 ## Item 3 Details: Safety Token Validation
