@@ -335,6 +335,102 @@ def send_notification(recipient_id, trays, eta_mins, language="en"):
         "eta_mins": eta_mins
     }
 
+def optimize_route(food_type, total_portions, location, dietary_info="", radius_km=10, cooked_mins_ago=0):
+    """Split a large donation across multiple recipients until all portions are placed.
+
+    Args:
+        food_type: Type of food
+        total_portions: Total number of portions to place
+        location: Pickup location string
+        dietary_info: Dietary attributes of the food
+        radius_km: Search radius in km (expanded each pass if needed)
+        cooked_mins_ago: Minutes since food was cooked (for safety context)
+
+    Returns:
+        {
+          "placements": [{"recipient_id", "name", "portions", "distance_km", "dietary_needs"}],
+          "total_placed": int,
+          "unplaced": int,
+          "passes": int,
+          "message": str
+        }
+    """
+    remaining = int(total_portions)
+    placements = []
+    used_recipients = set()
+    current_radius = float(radius_km)
+    passes = 0
+    max_passes = 5  # safety cap
+
+    # Determine safe window for urgency note
+    safe_hours = 2  # conservative default
+    for keyword, rule in KB_CACHE.items():
+        if keyword in str(food_type).lower():
+            safe_hours = rule["room_temp_hours"]
+            break
+    minutes_remaining = (safe_hours * 60) - int(cooked_mins_ago)
+
+    while remaining > 0 and passes < max_passes:
+        passes += 1
+        # Get candidates for remaining portions
+        result = find_matches(
+            food_type=food_type,
+            quantity=remaining,
+            location=location,
+            radius_km=current_radius,
+            dietary_info=dietary_info
+        )
+        candidates = result.get("candidates", [])
+
+        # Filter out already-used recipients
+        fresh = [c for c in candidates if c["recipient_id"] not in used_recipients]
+
+        if not fresh:
+            # Expand radius by 50% and retry once
+            if current_radius < 25:
+                current_radius *= 1.5
+                continue
+            break  # no more recipients available
+
+        for candidate in fresh:
+            if remaining <= 0:
+                break
+            recipient_id = candidate["recipient_id"]
+            # Use recipient's stated need as capacity cap; default to remaining
+            capacity = int(candidate.get("need") or remaining)
+            allocated = min(remaining, capacity)
+            placements.append({
+                "recipient_id": recipient_id,
+                "name": candidate.get("name", recipient_id),
+                "portions": allocated,
+                "distance_km": candidate.get("distance_km"),
+                "dietary_needs": candidate.get("dietary_needs", "any")
+            })
+            used_recipients.add(recipient_id)
+            remaining -= allocated
+
+    total_placed = int(total_portions) - remaining
+    if remaining == 0:
+        msg = f"All {total_portions} portions placed across {len(placements)} recipients in {passes} pass(es)."
+    else:
+        msg = (
+            f"{total_placed} of {total_portions} portions placed across {len(placements)} recipient(s). "
+            f"{remaining} portions could not be placed (no recipients with capacity within {current_radius:.0f} km)."
+        )
+    if minutes_remaining < 60:
+        msg += f" ⚠️ Urgency: only {minutes_remaining} minutes of safe window remaining — dispatch immediately."
+
+    return {
+        "placements": placements,
+        "total_placed": total_placed,
+        "unplaced": remaining,
+        "passes": passes,
+        "search_radius_km": current_radius,
+        "minutes_remaining_safe": minutes_remaining,
+        "message": msg
+    }
+
+
 TOOLS = {
     "register_surplus": register_surplus,
     "find_matches": find_matches,
@@ -342,5 +438,6 @@ TOOLS = {
     "confirm_delivery": confirm_delivery,
     "get_impact": get_impact,
     "check_constraints": check_constraints,
-    "send_notification": send_notification
+    "send_notification": send_notification,
+    "optimize_route": optimize_route,
 }
