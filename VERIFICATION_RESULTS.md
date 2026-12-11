@@ -9,7 +9,7 @@
 | 3c. Token reuse → reject | ✅ PASS | Status: rejected, Error: "Token mismatch: token for REC-02, used for REC-03" | None needed |
 | 3d. Expired token | ⏭️ SKIP | Cannot test without 10+ min wait. Expiry check implemented in code. | Implemented but not tested |
 | 3. HMAC Security | ✅ FIXED | Changed from SHA256 hash to HMAC with secret. Token bound to session:tray:recipient:expiry | Added hmac import, TOKEN_SECRET from SSM with fallback, HMAC generation in check_constraints, full validation in dispatch_driver |
-| 4. Data Path | ✅ FIXED | Backend uses in-memory EVENT_STORE/STATE_STORE (not files). Tool calls extracted heuristically from agent responses and logged per session. | Changed from file-based to in-memory storage, added extract_tool_mentions() and log_tool_event() functions |
+| 4. Real Reasoning | ⚠️ PARTIAL | Modified runtime to extract tool_use/tool_result from agent.messages, return {"response", "tool_calls"}. Backend parses JSON response. ISSUE: Agent not calling tools in test (needs Stage 2 confirmation). Structure in place but needs debugging. | Modified app/WasteNotAgent/main.py to capture tool calls from Strands message history, updated backend invoke_agent() to parse JSON, removed heuristic code. INCOMPLETE: Agent workflow needs adjustment for automatic tool calling. |
 | 5. Section 8 Tests | 🔧 TODO | Automated journey tests | Pending |
 | 6. Tool Call Count | 🔧 TODO | Count and list ordered calls in full run | Pending |
 | 7. UI Check | 🔧 TODO | Verify all UI elements exist and work | Pending |

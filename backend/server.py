@@ -122,7 +122,7 @@ def save_state(session_id: str, state: Dict):
 
 
 def invoke_agent(prompt: str, session_id: str, actor_id: str = "DON-01") -> Dict:
-    """Invoke AgentCore runtime and capture response"""
+    """Invoke AgentCore runtime and capture response with tool calls"""
     payload = json.dumps({"prompt": prompt, "actor_id": actor_id, "session_id": session_id})
     
     cmd = [
@@ -145,23 +145,32 @@ def invoke_agent(prompt: str, session_id: str, actor_id: str = "DON-01") -> Dict
         if result.returncode != 0:
             raise Exception(f"Agent invoke failed: {result.stderr}")
         
-        # Parse output (last line is the response)
+        # Parse output - last JSON object before status info
         lines = result.stdout.strip().split("\n")
-        response_text = lines[-1] if lines else ""
+        for line in reversed(lines):
+            if line.startswith("{") and "response" in line:
+                try:
+                    response_data = json.loads(line.split("status=")[0])
+                    return {
+                        "response": response_data.get("response", ""),
+                        "tool_calls": response_data.get("tool_calls", []),
+                        "duration_ms": duration_ms,
+                        "status": "complete"
+                    }
+                except json.JSONDecodeError:
+                    continue
         
-        # Try to extract JSON if present
-        if response_text.startswith('"') and response_text.endswith('"'):
-            response_text = json.loads(response_text)
-        
+        # Fallback: treat whole output as response
         return {
-            "response": response_text,
+            "response": result.stdout.strip(),
+            "tool_calls": [],
             "duration_ms": duration_ms,
             "status": "complete"
         }
     except subprocess.TimeoutExpired:
-        return {"error": "Agent timeout", "status": "timeout"}
+        return {"error": "Agent timeout", "status": "timeout", "tool_calls": []}
     except Exception as e:
-        return {"error": str(e), "status": "error"}
+        return {"error": str(e), "status": "error", "tool_calls": []}
 
 
 # API Endpoints
@@ -175,9 +184,8 @@ async def chat(req: ChatRequest):
     if req.image_base64:
         classify_result = await classify_photo(ClassifyRequest(
             image_base64=req.image_base64,
-            use_cache=True  # Use cache for demo
+            use_cache=True
         ))
-        # Prepend tray data to prompt
         trays_text = "\n".join([
             f"Tray {t['tray_id']}: {t['portions']} portions {t['food_type']}, "
             f"dietary: {t['dietary_info']}, allergens: {','.join(t['allergens']) if t['allergens'] else 'none'}, "
@@ -189,65 +197,45 @@ async def chat(req: ChatRequest):
     # Invoke agent
     start_ts = time.time()
     agent_result = invoke_agent(prompt, req.session_id)
+    duration_ms = int((time.time() - start_ts) * 1000)
+    
+    # Extract real tool calls from agent response
+    tool_calls_data = agent_result.get("tool_calls", [])
+    
+    # Log each tool call as separate event
+    for tc in tool_calls_data:
+        event = {
+            "event_id": f"evt_{uuid.uuid4().hex[:12]}",
+            "type": "tool_call",
+            "tool": tc.get("tool", "unknown"),
+            "session_id": req.session_id,
+            "timestamp": datetime.utcnow().isoformat() + "Z",
+            "input_summary": tc.get("input", "")[:80],
+            "result_summary": tc.get("result_summary", "")[:100],
+            "status": tc.get("status", "completed"),
+            "duration_ms": duration_ms // max(len(tool_calls_data), 1)
+        }
+        save_event(req.session_id, event)
     
     # Log chat event
-    event = {
+    chat_event = {
         "event_id": f"evt_{uuid.uuid4().hex[:12]}",
         "type": "chat",
         "session_id": req.session_id,
         "timestamp": datetime.utcnow().isoformat() + "Z",
         "prompt": prompt[:100],
         "response": str(agent_result.get("response", ""))[:200],
-        "duration_ms": agent_result.get("duration_ms", 0)
+        "duration_ms": duration_ms,
+        "tool_count": len(tool_calls_data)
     }
-    save_event(req.session_id, event)
-    
-    # Parse tool calls from agent response (simplified)
-    # In production, would parse agentcore trace JSON
-    tool_calls = extract_tool_mentions(str(agent_result.get("response", "")), req.session_id)
+    save_event(req.session_id, chat_event)
     
     return {
         "response": agent_result.get("response", ""),
         "session_id": req.session_id,
-        "tool_calls": tool_calls,
-        "status": agent_result.get("status", "complete")
+        "tool_calls": tool_calls_data,
+        "status": "complete"
     }
-
-
-def extract_tool_mentions(response_text: str, session_id: str) -> List[Dict]:
-    """Extract tool call mentions from agent response text (heuristic)"""
-    tool_calls = []
-    
-    # Check for common tool mentions in response
-    if "check_constraints" in response_text.lower() or "safety" in response_text.lower():
-        tool_calls.append(log_tool_event(session_id, "check_constraints", "Validating food safety", "Safety check completed"))
-    
-    if "find_matches" in response_text.lower() or "match" in response_text.lower():
-        tool_calls.append(log_tool_event(session_id, "find_matches", "Finding recipients", "Matches found"))
-    
-    if "dispatch" in response_text.lower():
-        tool_calls.append(log_tool_event(session_id, "dispatch_driver", "Assigning driver", "Driver assigned"))
-    
-    if "notif" in response_text.lower():
-        tool_calls.append(log_tool_event(session_id, "send_notification", "Sending notifications", "Notifications sent"))
-    
-    return tool_calls
-
-
-def log_tool_event(session_id: str, tool: str, input_summary: str, result_summary: str) -> Dict:
-    """Log a tool call event"""
-    event = {
-        "event_id": f"evt_{uuid.uuid4().hex[:12]}",
-        "type": "tool_call",
-        "tool": tool,
-        "session_id": session_id,
-        "timestamp": datetime.utcnow().isoformat() + "Z",
-        "input_summary": input_summary,
-        "result_summary": result_summary,
-        "duration_ms": 300  # Approximate
-    }
-    save_event(session_id, event)
-    return event
 
 
 @app.get("/api/events")

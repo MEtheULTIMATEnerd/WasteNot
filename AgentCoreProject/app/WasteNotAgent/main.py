@@ -76,12 +76,48 @@ def run_agent(payload, context, content, local_tools=()):
     session_manager = _session_manager(payload, context)
     if session_manager:
         kwargs["session_manager"] = session_manager
+    
     if not GATEWAY_URL:
-        return str(Agent(**kwargs)(content))
+        agent = Agent(**kwargs)
+        response = agent(content)
+        return {"response": str(response), "tool_calls": []}
+    
     gateway = MCPClient(url=GATEWAY_URL, headers={"Authorization": f"Bearer {_gateway_token()}"})
     with gateway:
         kwargs["tools"] = kwargs["tools"] + gateway.list_tools_sync()
-        return str(Agent(**kwargs)(content))
+        agent = Agent(**kwargs)
+        response = agent(content)
+        
+        # Debug: print agent message structure
+        print(f"DEBUG: agent.messages count = {len(agent.messages)}")
+        for i, msg in enumerate(agent.messages):
+            print(f"DEBUG: Message {i}: role={getattr(msg, 'role', 'unknown')}, content type={type(msg.content)}")
+            if hasattr(msg, 'content') and isinstance(msg.content, list):
+                for j, block in enumerate(msg.content):
+                    print(f"  Block {j}: type={getattr(block, 'type', 'unknown')}, name={getattr(block, 'name', 'N/A')}")
+        
+        # Extract tool calls from agent's message history
+        tool_calls = []
+        for msg in agent.messages:
+            if hasattr(msg, 'content') and isinstance(msg.content, list):
+                for block in msg.content:
+                    if hasattr(block, 'type') and block.type == 'tool_use':
+                        tool_calls.append({
+                            "tool": block.name,
+                            "tool_use_id": block.id,
+                            "input": str(block.input)[:100],
+                            "status": "called"
+                        })
+                    elif hasattr(block, 'type') and block.type == 'tool_result':
+                        # Find matching tool_use and add result
+                        for tc in tool_calls:
+                            if tc.get("tool_use_id") == block.tool_use_id:
+                                tc["result_summary"] = str(block.content)[:100] if hasattr(block, 'content') else "completed"
+                                tc["status"] = "completed"
+                                break
+        
+        print(f"DEBUG: Extracted {len(tool_calls)} tool calls")
+        return {"response": str(response), "tool_calls": tool_calls}
 
 
 app = BedrockAgentCoreApp()
@@ -89,7 +125,11 @@ app = BedrockAgentCoreApp()
 
 @app.entrypoint
 def handler(payload, context):
-    return run_agent(payload, context, build_content(payload), local_tools=())
+    result = run_agent(payload, context, build_content(payload), local_tools=())
+    # Return dict with response and tool_calls, or just string for backward compatibility
+    if isinstance(result, dict):
+        return result
+    return {"response": result, "tool_calls": []}
 
 
 if __name__ == "__main__":
