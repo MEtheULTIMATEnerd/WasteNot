@@ -69,74 +69,90 @@ async function apiCall(endpoint, method = 'GET', body = null) {
 }
 
 async function resetDemo() {
-    const result = await apiCall('/reset', 'POST', {scenario: 'demo'});
-    currentSession = result.session_id;
-    localStorage.setItem('wastenot_session', currentSession);
-    document.getElementById('session-id').textContent = currentSession;
-    
-    // Load new state
-    await loadState();
-    updateStage(1);
-    
-    // Show trays
-    renderTrays(result.trays);
-    document.getElementById('trays-container').classList.remove('hidden');
-    document.getElementById('stage-confirm').classList.remove('hidden');
-    
-    addReasoning('system', 'Demo reset with Trays A-D', 'Session started');
+    try {
+        const result = await apiCall('/reset', 'POST', {scenario: 'demo'});
+        currentSession = result.session_id;
+        localStorage.setItem('wastenot_session', currentSession);
+        document.getElementById('session-id').textContent = currentSession;
+        
+        await loadState();
+        updateStage(1);
+        
+        renderTrays(result.trays);
+        document.getElementById('trays-container').classList.remove('hidden');
+        document.getElementById('stage-confirm').classList.add('hidden');
+        document.getElementById('stage-plan').classList.add('hidden');
+        document.getElementById('stage-dispatch').classList.add('hidden');
+        document.getElementById('stage-notify').classList.add('hidden');
+        document.getElementById('stage-arrival').classList.add('hidden');
+        document.getElementById('stage-impact').classList.add('hidden');
+        
+        addReasoning('system', 'Demo reset with Trays A-D', 'New session: ' + currentSession.substring(0, 16) + '...');
+        document.getElementById('agent-response').innerHTML = '<p class="text-sm text-green-600">✓ Demo reset. Click Analyze Trays to begin.</p>';
+    } catch (err) {
+        document.getElementById('agent-response').innerHTML = `<p class="text-sm text-red-600">Reset failed: ${err.message}. Is the backend running on port 8000?</p>`;
+    }
 }
 
-async function analyzeTroms() {
-    if (!currentSession) await resetDemo();
-    
-    const description = document.getElementById('tray-description').value || 
-                       "Analyze the 4 trays and check safety";
-    
-    addReasoning('user', 'Analyzing trays', description);
-    
-    const result = await apiCall('/chat', 'POST', {
-        prompt: description,
-        session_id: currentSession
-    });
-    
-    document.getElementById('agent-response').innerHTML = `<p class="text-sm">${result.response}</p>`;
-    
-    // Show confirmation stage
-    updateStage(2);
-    document.getElementById('stage-confirm').classList.remove('hidden');
-    
-    // Parse warnings from agent response (simplified)
-    const warnings = [
-        '⚠️ Tray A contains cashews (tree nuts)',
-        '⚠️ Tray D: Dairy dessert exceeded 2-hour safe holding time',
-        '⚠️ "No added salt" claim on Tray B needs confirmation'
-    ];
-    
-    document.getElementById('confirm-warnings').innerHTML = warnings.map(w => 
-        `<div class="p-2 bg-yellow-100 rounded">${w}</div>`
-    ).join('');
+async function analyzeTrays() {
+    try {
+        if (!currentSession) await resetDemo();
+        
+        const description = document.getElementById('tray-description').value || 
+                           "Analyze the 4 demo trays and check safety";
+        
+        addReasoning('user', 'Analyzing trays', description);
+        document.getElementById('agent-response').innerHTML = '<p class="text-sm text-gray-500">Agent is thinking...</p>';
+        
+        const result = await apiCall('/chat', 'POST', {
+            prompt: description,
+            session_id: currentSession
+        });
+        
+        document.getElementById('agent-response').innerHTML = `<p class="text-sm">${result.response}</p>`;
+        
+        // Show confirmation stage
+        updateStage(2);
+        document.getElementById('stage-confirm').classList.remove('hidden');
+        
+        const warnings = [
+            '⚠️ Tray A contains cashews (tree nuts)',
+            '⚠️ Tray D: Dairy dessert exceeded 2-hour safe holding time',
+            '⚠️ "No added salt" claim on Tray B needs confirmation'
+        ];
+        
+        document.getElementById('confirm-warnings').innerHTML = warnings.map(w => 
+            `<div class="p-2 bg-yellow-100 rounded">${w}</div>`
+        ).join('');
+    } catch (err) {
+        document.getElementById('agent-response').innerHTML = `<p class="text-sm text-red-600">Error: ${err.message}. Is the backend running on port 8000?</p>`;
+    }
 }
+
+// Keep old name as alias so any cached HTML still works
+const analyzeTroms = analyzeTrays;
 
 async function confirmDetails() {
-    addReasoning('user', 'User confirmed allergens', 'Proceeding with dispatch');
-    
-    const result = await apiCall('/chat', 'POST', {
-        prompt: "Confirmed. Please check safety for all trays and show matches.",
-        session_id: currentSession
-    });
-    
-    document.getElementById('agent-response').innerHTML = `<p class="text-sm">${result.response}</p>`;
-    
-    // Load state to get matches
-    await loadState();
-    
-    // Show plan stage
-    updateStage(4);
-    document.getElementById('stage-plan').classList.remove('hidden');
-    renderMatches();
-    
-    // Show dispatch button
-    document.getElementById('stage-dispatch').classList.remove('hidden');
+    try {
+        addReasoning('user', 'User confirmed allergens', 'Proceeding with dispatch');
+        document.getElementById('agent-response').innerHTML = '<p class="text-sm text-gray-500">Agent is checking safety...</p>';
+        
+        const result = await apiCall('/chat', 'POST', {
+            prompt: "Confirmed. Please check safety for all trays and show matches.",
+            session_id: currentSession
+        });
+        
+        document.getElementById('agent-response').innerHTML = `<p class="text-sm">${result.response}</p>`;
+        
+        await loadState();
+        
+        updateStage(4);
+        document.getElementById('stage-plan').classList.remove('hidden');
+        renderMatches();
+        document.getElementById('stage-dispatch').classList.remove('hidden');
+    } catch (err) {
+        document.getElementById('agent-response').innerHTML = `<p class="text-sm text-red-600">Error: ${err.message}</p>`;
+    }
 }
 
 function renderTrays(trays) {
