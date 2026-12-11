@@ -1,0 +1,19 @@
+INFO:     Started server process [94086]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+Starting WasteNot Backend on http://localhost:8000
+API docs: http://localhost:8000/docs
+INFO:     127.0.0.1:51626 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51632 - "POST /api/reset HTTP/1.1" 200 OK
+/Users/aryadesai/WasteNot/backend/server.py:211: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+  "timestamp": datetime.utcnow().isoformat() + "Z",
+INFO:     127.0.0.1:51638 - "POST /api/chat HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51810 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51812 - "POST /api/reset HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51814 - "POST /api/classify HTTP/1.1" 200 OK
+/Users/aryadesai/WasteNot/backend/server.py:211: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+  "timestamp": datetime.utcnow().isoformat() + "Z",
+INFO:     127.0.0.1:51816 - "POST /api/chat HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51826 - "GET /api/state?session_id=demo-e3829668 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51828 - "GET /api/events?session_id=demo-e3829668&limit=10 HTTP/1.1" 200 OK

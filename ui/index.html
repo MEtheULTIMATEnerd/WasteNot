@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WasteNot - Food Rescue Coordinator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .rtl { direction: rtl; text-align: right; }
+        .countdown { animation: pulse 2s infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.7; } }
+        .stage-indicator { position: relative; }
+        .stage-indicator.active { font-weight: bold; color: #10b981; }
+        .stage-indicator.complete { color: #6b7280; }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <div id="app" class="max-w-6xl mx-auto p-4">
+        <!-- Header -->
+        <header class="bg-white shadow-sm rounded-lg p-6 mb-6">
+            <div class="flex justify-between items-center">
+                <div>
+                    <h1 class="text-3xl font-bold text-green-600">WasteNot</h1>
+                    <p class="text-gray-600">Food Rescue Coordinator - Samir's Kitchen</p>
+                </div>
+                <div class="text-right">
+                    <div class="text-sm text-gray-500">Session: <span id="session-id">-</span></div>
+                    <div class="text-sm text-gray-500">Time: <span id="current-time">21:40</span></div>
+                    <button onclick="toggleLanguage()" class="mt-2 px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600">
+                        العربية / EN
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Stage Progress -->
+        <div class="bg-white shadow-sm rounded-lg p-4 mb-6">
+            <h2 class="text-lg font-semibold mb-3">Journey Stages</h2>
+            <div class="flex flex-wrap gap-2 text-sm">
+                <div class="stage-indicator" data-stage="1">1️⃣ Capture</div>
+                <div class="stage-indicator" data-stage="2">2️⃣ Confirm</div>
+                <div class="stage-indicator" data-stage="3">3️⃣ Discover</div>
+                <div class="stage-indicator" data-stage="4">4️⃣ Plan</div>
+                <div class="stage-indicator" data-stage="5">5️⃣ Dispatch</div>
+                <div class="stage-indicator" data-stage="6">6️⃣ Notify</div>
+                <div class="stage-indicator" data-stage="7">7️⃣ Arrival</div>
+                <div class="stage-indicator" data-stage="8">8️⃣ Impact</div>
+            </div>
+        </div>
+
+        <!-- Main Content Area -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Left: Trays and Actions -->
+            <div class="lg:col-span-2 space-y-6">
+                <!-- Stage 1: Capture -->
+                <div id="stage-capture" class="bg-white shadow rounded-lg p-6">
+                    <h2 class="text-xl font-bold mb-4">📸 Stage 1: Capture Trays</h2>
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium mb-2">Photo (or use demo data)</label>
+                            <input type="file" id="photo-input" accept="image/*" class="w-full border rounded px-3 py-2" onchange="handlePhoto()">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">Or describe your trays:</label>
+                            <textarea id="tray-description" rows="3" class="w-full border rounded px-3 py-2" 
+                                placeholder="e.g., 4 trays: biryani, rice, stew, dessert"></textarea>
+                        </div>
+                        <button onclick="analyzeTroms()" class="w-full bg-green-600 text-white py-3 rounded-lg hover:bg-green-700 font-semibold">
+                            Analyze Trays
+                        </button>
+                        <button onclick="resetDemo()" class="w-full bg-gray-500 text-white py-2 rounded hover:bg-gray-600">
+                            Reset Demo (Tray A-D)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Trays Display -->
+                <div id="trays-container" class="bg-white shadow rounded-lg p-6 hidden">
+                    <h2 class="text-xl font-bold mb-4">🍱 Identified Trays</h2>
+                    <div id="trays-list" class="space-y-3"></div>
+                </div>
+
+                <!-- Stage 2: Confirm -->
+                <div id="stage-confirm" class="bg-yellow-50 border-2 border-yellow-400 rounded-lg p-6 hidden">
+                    <h2 class="text-xl font-bold mb-4">⚠️ Stage 2: Confirm Allergens</h2>
+                    <div id="confirm-warnings" class="space-y-2 mb-4"></div>
+                    <button onclick="confirmDetails()" class="w-full bg-yellow-600 text-white py-3 rounded-lg hover:bg-yellow-700 font-semibold">
+                        Confirm & Proceed
+                    </button>
+                </div>
+
+                <!-- Stage 3: Discover & Stage 4: Plan -->
+                <div id="stage-plan" class="bg-white shadow rounded-lg p-6 hidden">
+                    <h2 class="text-xl font-bold mb-4">🗺️ Stage 3-4: Recipients & Plan</h2>
+                    <div id="matches-list" class="space-y-3"></div>
+                </div>
+
+                <!-- Stage 5: Dispatch -->
+                <div id="stage-dispatch" class="bg-white shadow rounded-lg p-6 hidden">
+                    <h2 class="text-xl font-bold mb-4">🚗 Stage 5: Dispatch Driver</h2>
+                    <button onclick="dispatchDriver()" class="w-full bg-blue-600 text-white py-3 rounded-lg hover:bg-blue-700 font-semibold mb-3">
+                        Dispatch Driver
+                    </button>
+                    <button onclick="simulateDecline()" class="w-full bg-orange-500 text-white py-2 rounded hover:bg-orange-600">
+                        Simulate Driver Decline (Test Reassignment)
+                    </button>
+                    <div id="dispatch-result" class="mt-4"></div>
+                </div>
+
+                <!-- Stage 6: Notifications -->
+                <div id="stage-notify" class="bg-white shadow rounded-lg p-6 hidden">
+                    <h2 class="text-xl font-bold mb-4">📱 Stage 6: Notifications Sent</h2>
+                    <div id="notifications-list" class="space-y-3"></div>
+                </div>
+
+                <!-- Stage 7: Arrivals -->
+                <div id="stage-arrival" class="bg-white shadow rounded-lg p-6 hidden">
+                    <h2 class="text-xl font-bold mb-4">✅ Stage 7: Confirm Arrivals</h2>
+                    <div id="arrivals-list" class="space-y-2"></div>
+                </div>
+
+                <!-- Stage 8: Impact -->
+                <div id="stage-impact" class="bg-green-50 border-2 border-green-500 rounded-lg p-6 hidden">
+                    <h2 class="text-xl font-bold mb-4">🌟 Stage 8: Impact</h2>
+                    <div id="impact-display" class="grid grid-cols-2 gap-4"></div>
+                    <p class="text-xs text-gray-500 mt-4">* Workshop assumptions from KB formulas</p>
+                </div>
+            </div>
+
+            <!-- Right: Reasoning Panel (R6) -->
+            <div class="space-y-6">
+                <div class="bg-white shadow rounded-lg p-6">
+                    <h2 class="text-lg font-bold mb-4">🧠 AI Reasoning</h2>
+                    <div id="reasoning-panel" class="space-y-2 max-h-96 overflow-y-auto text-sm">
+                        <p class="text-gray-500">Tool calls will appear here...</p>
+                    </div>
+                </div>
+
+                <!-- Agent Response -->
+                <div class="bg-white shadow rounded-lg p-6">
+                    <h2 class="text-lg font-bold mb-4">💬 Agent Response</h2>
+                    <div id="agent-response" class="text-sm text-gray-700 max-h-64 overflow-y-auto">
+                        <p class="text-gray-500">Agent responses appear here...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

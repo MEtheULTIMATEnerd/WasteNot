@@ -1,0 +1,60 @@
+>> 1/7 Create the AgentCore project (or reuse it) and apply the permissions boundary
+creating project tree
+installing CDK dependencies with npm
+permissions boundary set in agentcore/cdk/cdk.json
+   (step 1/7: 29 s)
+>> 2/7 Write the tool Lambda and tool spec
+   Package and deploy the tool Lambda (workshop-wastenot-tools)
+   (step 2/7: 8 s)
+>> 3/7 Create (or reuse) the Amazon Cognito machine-to-machine client for Gateway auth
+   (step 3/7: 15 s)
+>> 4/7 Add the agent runtime (WasteNotAgent) and write its code
+reading project spec file at '/Users/aryadesai/WasteNot/AgentCoreProject/agentcore/agentcore.json'
+writing runtime docs to 'app/WasteNotAgent'
+updating project spec file at '/Users/aryadesai/WasteNot/AgentCoreProject/agentcore/agentcore.json'
+runtime WasteNotAgent configured: BEDROCK_MODEL_ID, GATEWAY_SCOPE
+   (step 4/7: 1 s)
+>> 5/7 Add AgentCore Memory (user preference, 7-day event expiry)
+reading project spec file at '/Users/aryadesai/WasteNot/AgentCoreProject/agentcore/agentcore.json'
+updating project spec file at '/Users/aryadesai/WasteNot/AgentCoreProject/agentcore/agentcore.json'
+   (step 5/7: 1 s)
+>> 6/7 Store the Gateway client credential in AgentCore Identity, then add the Gateway and its Lambda target
+reading project spec file at '/Users/aryadesai/WasteNot/AgentCoreProject/agentcore/agentcore.json'
+updating secrets file at '/Users/aryadesai/WasteNot/AgentCoreProject/agentcore/.env.local'
+updating project spec file at '/Users/aryadesai/WasteNot/AgentCoreProject/agentcore/agentcore.json'
+reading project spec file at '/Users/aryadesai/WasteNot/AgentCoreProject/agentcore/agentcore.json'
+updating project spec file at '/Users/aryadesai/WasteNot/AgentCoreProject/agentcore/agentcore.json'
+reading project spec file at '/Users/aryadesai/WasteNot/AgentCoreProject/agentcore/agentcore.json'
+updating project spec file at '/Users/aryadesai/WasteNot/AgentCoreProject/agentcore/agentcore.json'
+   (step 6/7: 4 s)
+>> 7/7 Deploy to AgentCore Runtime (dependencies build locally with uv; first deploy takes several minutes)
+created default deployment target: account 733711313483, region us-west-2 (agentcore/aws-targets.json)
+verifying AWS account 733711313483
+preparing credential provider 'AgentCoreProject_default_workshop-gateway-oauth'
+synthesizing CloudFormation templates
+checking deployed workload build modes
+enabling CloudWatch Transaction Search
+deploying AgentCore-AgentCoreProject-default (usually takes a few minutes)
+deployed project 'AgentCoreProject' to target 'default'
+{
+  "message": "deployed project 'AgentCoreProject' to target 'default'",
+  "outputs": {
+    "ApplicationGatewayTargetWastenotIdOutput2214FCE8": "MFQALICDRO",
+    "ApplicationMemoryNames676588DB": "wastenot_memory",
+    "ApplicationGatewayWorkshopGatewayIdOutputB297F949": "agentcoreproject-default-workshop-gateway-noyzvgtsag",
+    "ApplicationRuntimeWasteNotAgentRuntimeIdOutputE8F67338": "AgentCoreProject_default_WasteNotAgent-og6CI33lBm",
+    "ApplicationMemoryWastenotMemoryIdOutputA376FB63": "AgentCoreProject_default_wastenot_memory-mqmaVWFid0",
+    "ApplicationRuntimeWasteNotAgentRoleArnOutput8A66F86F": "arn:aws:iam::733711313483:role/AgentCore-AgentCoreProjec-ApplicationRuntimeWasteNo-PpfVSdErJbUa",
+    "ApplicationGatewayWorkshopGatewayUrlOutput7ED9EAFC": "https://agentcoreproject-default-workshop-gateway-noyzvgtsag.gateway.bedrock-agentcore.us-west-2.amazonaws.com/mcp",
+    "ApplicationRuntimeWasteNotAgentRuntimeArnOutput4DE7E963": "arn:aws:bedrock-agentcore:us-west-2:733711313483:runtime/AgentCoreProject_default_WasteNotAgent-og6CI33lBm",
+    "ApplicationMemoryWastenotMemoryArnOutputE47C041E": "arn:aws:bedrock-agentcore:us-west-2:733711313483:memory/AgentCoreProject_default_wastenot_memory-mqmaVWFid0",
+    "ApplicationGatewayWorkshopGatewayArnOutputCDF0F2F3": "arn:aws:bedrock-agentcore:us-west-2:733711313483:gateway/agentcoreproject-default-workshop-gateway-noyzvgtsag",
+    "ApplicationMemoryIds538D889E": "AgentCoreProject_default_wastenot_memory-mqmaVWFid0"
+  }
+}
+   (step 7/7: 393 s)
+Total: 451 s
+
+Done. Verify with:
+  cd AgentCoreProject && agentcore status
+  agentcore invoke --runtime WasteNotAgent --payload '{"prompt": "We have 40 portions of halal chicken biryani at Cedar Avenue, safe for 4 hours. Who should get it?", "actor_id": "DON-01"}'

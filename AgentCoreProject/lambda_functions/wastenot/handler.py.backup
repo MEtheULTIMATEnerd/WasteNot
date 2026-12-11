@@ -1,0 +1,62 @@
+import math
+import boto3
+REGION = "us-west-2"
+ddb = boto3.resource("dynamodb", region_name=REGION)
+ssm = boto3.client("ssm", region_name=REGION)
+geo = boto3.client("geo-places", region_name=REGION)
+sns = boto3.client("sns", region_name=REGION)
+def _p(n): return ssm.get_parameter(Name=n)["Parameter"]["Value"]
+DONORS = _p("/app/workshop/wastenot/donors-table")
+RECIPIENTS = _p("/app/workshop/wastenot/recipients-table")
+DRIVERS = _p("/app/workshop/wastenot/drivers-table")
+ALERTS = _p("/app/workshop/wastenot/alerts-topic-arn")
+def handler(event, context):
+    # The Gateway passes "<target>___<tool>" in the client context; strip the target prefix.
+    raw = context.client_context.custom["bedrockAgentCoreToolName"]
+    tool = raw.split("___")[-1] if "___" in raw else raw.split("__")[-1]
+    return TOOLS[tool](**event)
+def _km(lat1, lon1, lat2, lon2):
+    r = 6371.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp, dl = p2 - p1, math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.asin(math.sqrt(a))
+# Seed data is in Riyadh, so bias geocoding there.
+RIYADH = [46.6753, 24.7136]
+def _geocode(location):
+    items = geo.geocode(QueryText=location, BiasPosition=RIYADH, MaxResults=1).get("ResultItems", [])
+    if not items:
+        return None
+    lon, lat = items[0]["Position"]
+    return lat, lon
+def register_surplus(donor_id, food_type, quantity, expiry_time, dietary_info):
+    return {"listing_id": f"L-{donor_id}-{food_type}", "status": "listed", "quantity": quantity,
+            "expiry_time": expiry_time, "dietary_info": dietary_info}
+def find_matches(food_type, quantity, location, radius_km, dietary_info=""):
+    point = _geocode(location)
+    rows = ddb.Table(RECIPIENTS).scan().get("Items", [])
+    wanted = str(dietary_info).strip().lower()
+    out = []
+    for r in rows:
+        needs = r.get("dietary_needs", "").lower()
+        # Hard rule: if the recipient has a dietary constraint, the food must satisfy it.
+        if needs and needs not in ("none", "any") and needs not in wanted:
+            continue
+        d = _km(point[0], point[1], float(r["latitude"]), float(r["longitude"])) if point else None
+        if d is not None and d > float(radius_km):
+            continue
+        out.append({"recipient_id": r["recipient_id"], "name": r.get("name"), "need": r.get("need"),
+                    "dietary_needs": r.get("dietary_needs"), "distance_km": round(d, 2) if d is not None else None})
+    out.sort(key=lambda x: (x["distance_km"] is None, x["distance_km"] or 0, -int(x.get("need") or 0)))
+    return {"food_type": food_type, "quantity": quantity, "candidates": out[:3]}
+def dispatch_driver(pickup, drops):
+    rows = ddb.Table(DRIVERS).scan().get("Items", [])
+    avail = [x for x in rows if str(x.get("available")).lower() == "true"]
+    return {"driver_id": avail[0]["driver_id"] if avail else None, "pickup": pickup, "stops": len(drops)}
+def confirm_delivery(delivery_id, recipient_id, quantity):
+    return {"delivered": True, "delivery_id": delivery_id, "recipient_id": recipient_id, "quantity": quantity}
+def get_impact(donor_id, period):
+    return {"donor_id": donor_id, "period": period, "note": "compute meals rescued and cost avoided"}
+TOOLS = {"register_surplus": register_surplus, "find_matches": find_matches,
+         "dispatch_driver": dispatch_driver, "confirm_delivery": confirm_delivery,
+         "get_impact": get_impact}
