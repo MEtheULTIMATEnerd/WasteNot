@@ -88,14 +88,6 @@ def run_agent(payload, context, content, local_tools=()):
         agent = Agent(**kwargs)
         response = agent(content)
         
-        # Debug: print agent message structure
-        print(f"DEBUG: agent.messages count = {len(agent.messages)}")
-        for i, msg in enumerate(agent.messages):
-            print(f"DEBUG: Message {i}: role={getattr(msg, 'role', 'unknown')}, content type={type(msg.content)}")
-            if hasattr(msg, 'content') and isinstance(msg.content, list):
-                for j, block in enumerate(msg.content):
-                    print(f"  Block {j}: type={getattr(block, 'type', 'unknown')}, name={getattr(block, 'name', 'N/A')}")
-        
         # Extract tool calls from agent's message history
         tool_calls = []
         for msg in agent.messages:
@@ -116,7 +108,6 @@ def run_agent(payload, context, content, local_tools=()):
                                 tc["status"] = "completed"
                                 break
         
-        print(f"DEBUG: Extracted {len(tool_calls)} tool calls")
         return {"response": str(response), "tool_calls": tool_calls}
 
 
