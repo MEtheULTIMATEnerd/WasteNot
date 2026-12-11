@@ -1,6 +1,7 @@
 import math
 import json
 import hashlib
+import hmac
 import time
 import boto3
 REGION = "us-west-2"
@@ -15,6 +16,13 @@ RECIPIENTS = _p("/app/workshop/wastenot/recipients-table")
 DRIVERS = _p("/app/workshop/wastenot/drivers-table")
 ALERTS = _p("/app/workshop/wastenot/alerts-topic-arn")
 KB_ID = _p("/app/workshop/wastenot/knowledge-base-id")
+
+# HMAC secret for token signing (from SSM, never committed)
+try:
+    TOKEN_SECRET = _p("/app/workshop/wastenot/token-secret").encode()
+except:
+    # Fallback for demo (in production, fail without secret)
+    TOKEN_SECRET = b"wastenot-demo-secret-change-in-production"
 
 # KB fallback cache (workshop assumptions, labeled in UI)
 KB_CACHE = {
@@ -84,20 +92,37 @@ def dispatch_driver(pickup, drops):
     Returns:
         {"driver_id", "route": [{"stop", "recipient_id", "items", "eta_mins"}], "status"}
     """
-    # Validate check tokens (SAFETY ENFORCEMENT)
+    # Validate check tokens (SAFETY ENFORCEMENT with HMAC verification)
     for stop in drops:
         tokens = stop.get("check_tokens", [])
         tray_ids = stop.get("tray_ids", [])
+        recipient_id = stop.get("recipient_id")
+        
         if len(tokens) != len(tray_ids):
             return {"error": "Missing check tokens for some trays", "status": "rejected"}
         
-        for token in tokens:
+        for idx, token in enumerate(tokens):
+            tray_id = tray_ids[idx]
             token_data = CHECK_TOKENS.get(token)
+            
             if not token_data:
                 return {"error": f"Invalid or expired check token: {token}", "status": "rejected"}
-            # Check token age (10 minute expiry)
-            if time.time() - token_data["created_at"] > 600:
-                return {"error": f"Expired check token: {token}", "status": "rejected"}
+            
+            # Verify token is for the correct tray and recipient
+            if token_data["tray_id"] != tray_id:
+                return {"error": f"Token mismatch: token for {token_data['tray_id']}, used for {tray_id}", "status": "rejected"}
+            
+            if token_data["recipient_id"] != recipient_id:
+                return {"error": f"Token mismatch: token for {token_data['recipient_id']}, used for {recipient_id}", "status": "rejected"}
+            
+            # Check token expiry
+            if time.time() > token_data["expiry"]:
+                return {"error": f"Expired check token: {token} (expired at {token_data['expiry']})", "status": "rejected"}
+            
+            # Verify HMAC signature
+            expected_hmac = hmac.new(TOKEN_SECRET, token_data["token_payload"].encode(), hashlib.sha256).hexdigest()[:24]
+            if not hmac.compare_digest(token, expected_hmac):
+                return {"error": f"Invalid token signature: {token}", "status": "rejected"}
     
     # Find available driver
     rows = ddb.Table(DRIVERS).scan().get("Items", [])
@@ -221,14 +246,20 @@ def check_constraints(trays, travel_times):
                 if recipient_needs not in dietary_info:
                     continue  # Skip this recipient, don't refuse the tray
             
-            # Valid match - generate check token
-            token_input = f"{tray_id}:{recipient_id}:{cooked_mins}:{time.time()}"
-            check_token = hashlib.sha256(token_input.encode()).hexdigest()[:16]
+            # Valid match - generate HMAC check token
+            # Token format: HMAC(secret, session_id:tray_id:recipient_id:expiry)
+            # session_id would come from context in real implementation
+            expiry = int(time.time()) + 600  # 10 minute expiry
+            token_payload = f"demo-session:{tray_id}:{recipient_id}:{expiry}"
+            check_token = hmac.new(TOKEN_SECRET, token_payload.encode(), hashlib.sha256).hexdigest()[:24]
+            
             CHECK_TOKENS[check_token] = {
                 "tray_id": tray_id,
                 "recipient_id": recipient_id,
                 "created_at": time.time(),
-                "portions": portions
+                "expiry": expiry,
+                "portions": portions,
+                "token_payload": token_payload
             }
             valid.append({
                 "tray_id": tray_id,
