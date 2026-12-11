@@ -1,5 +1,21 @@
 # WasteNot Verification Results
 
+## Step 0 — Get Running (2026-12-11)
+
+| Check | Status | Evidence |
+|-------|--------|----------|
+| Backend deps installed | ✅ PASS | `python -c "import fastapi; import uvicorn; import pydantic; import boto3; print('all deps OK')"` → `all deps OK` |
+| Backend starts (port 8000) | ✅ PASS | `GET /health` → `{"status":"healthy","service":"wastenot-backend"}` |
+| Hardcoded macOS path fixed | ✅ FIXED | `AGENTCORE_PROJECT` now resolves relative to `server.py`; overridable via env var |
+| Session ID ≥33 chars | ✅ PASS | `/api/reset` → `session_id: demo-28d953ab4bd94a1083bee656801e4282 (len=37)`, `runtime_session_id: ws-9387528779864c1fa584f8d8eff0cb1a-c2e4 (len=40)` |
+| Debug prints removed from main.py | ✅ DONE | Removed 5 `print(f"DEBUG:...")` lines from `run_agent()` |
+| Token tests pass | ✅ PASS | 3a no-token→rejected, 3b fake-token→rejected, 3c reuse→rejected, valid→assigned Driver D-03 |
+| UI npm install | ⏳ IN PROGRESS | `npm install` running |
+
+Commit: `b76eeee` — step-0: fix hardcoded path, 33+char session IDs, remove debug prints, history fallback
+
+
+
 | Item | Status | Evidence | Fix Made |
 |------|--------|----------|----------|
 | 1. Commit & Tag | ✅ PASS | Tag demo-candidate-1 created at commit abf8cdb | None needed |
